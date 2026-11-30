@@ -49,8 +49,8 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
 
   return (
     <>
-      {one(flags.lead) === '1' && <TrackOnce event="generate_lead" once={`lead_${order.id}`} ecommerce={ecommerce} />}
-      {one(flags.paid) === '1' && <TrackOnce event="purchase" once={`purchase_${order.id}`} ecommerce={ecommerce} />}
+      {one(flags.lead) === '1' && <TrackOnce event="generate_lead" once={`lead_${order.id}`} ecommerce={ecommerce} clearParam="lead" />}
+      {one(flags.paid) === '1' && <TrackOnce event="purchase" once={`purchase_${order.id}`} ecommerce={ecommerce} clearParam="paid" />}
       <h1>
         {order.state === 'ORDER' ? 'Order' : 'Quote'} {order.orderNumber ?? order.quoteNumber}
       </h1>

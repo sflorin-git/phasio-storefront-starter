@@ -34,7 +34,12 @@ export function pushEvent(event: string, params: Params = {}) {
   dataLayer().push({ event, ...params })
 }
 
+let gtmLoaded = false
+
 function loadGtm(id: string) {
+  // React runs effects twice in development. Load the container one time only.
+  if (gtmLoaded) return
+  gtmLoaded = true
   dataLayer().push({ 'gtm.start': Date.now(), event: 'gtm.js' })
   const script = document.createElement('script')
   script.async = true
@@ -42,9 +47,16 @@ function loadGtm(id: string) {
   document.head.appendChild(script)
 }
 
+/**
+ * The address and referrer of the first page in this page load. Kept in memory only (no storage before
+ * consent), so that a visitor who accepts after a client-side navigation still sends the gclid of the ad click.
+ */
+let entry: { href: string; referrer: string } | null = null
+
 /** Sends click ids and UTM parameters to the server, which stores them in a first-party cookie. */
 function captureAttribution() {
-  const url = new URL(window.location.href)
+  const url = new URL(entry?.href ?? window.location.href)
+  const referrerText = entry?.referrer ?? document.referrer
   const body: Record<string, string> = {}
   for (const key of ATTRIBUTION_PARAMS) {
     const value = url.searchParams.get(key)
@@ -61,9 +73,9 @@ function captureAttribution() {
   }
 
   body.landing = url.pathname
-  if (document.referrer) {
+  if (referrerText) {
     try {
-      const referrer = new URL(document.referrer)
+      const referrer = new URL(referrerText)
       if (referrer.hostname !== url.hostname) body.referrer = referrer.hostname
     } catch {
       // An invalid referrer is ignored.
@@ -86,6 +98,7 @@ export function Tracking({ gtmId }: { gtmId?: string }) {
   const [choice, setChoice] = useState<'granted' | 'denied' | 'unset' | null>(null)
 
   useEffect(() => {
+    entry ??= { href: window.location.href, referrer: document.referrer }
     gtag('consent', 'default', { ...DENIED, wait_for_update: 500 })
 
     let stored: string | null = null
@@ -112,6 +125,10 @@ export function Tracking({ gtmId }: { gtmId?: string }) {
     if (value === 'granted') {
       gtag('consent', 'update', GRANTED)
       captureAttribution()
+    } else {
+      gtag('consent', 'update', DENIED)
+      // Remove a cookie from an earlier consent. A CMP must do the same when consent is withdrawn.
+      void fetch('/api/attribution', { method: 'DELETE', keepalive: true })
     }
     setChoice(value)
   }
@@ -126,17 +143,42 @@ export function Tracking({ gtmId }: { gtmId?: string }) {
   )
 }
 
-/** Pushes one event when it first renders. The key keeps a page refresh from counting it twice. */
-export function TrackOnce({ event, once, ecommerce, params }: { event: string; once: string; ecommerce?: Params; params?: Params }) {
+/**
+ * Pushes one event when it first renders. The key keeps a page refresh from counting it twice.
+ * clearParam removes a query parameter (for example paid=1) from the address afterwards, so that a
+ * bookmark or a shared link does not send the event again from a different browser.
+ */
+export function TrackOnce({
+  event,
+  once,
+  ecommerce,
+  params,
+  clearParam
+}: {
+  event: string
+  once: string
+  ecommerce?: Params
+  params?: Params
+  clearParam?: string
+}) {
   useEffect(() => {
     const key = `sf_tracked_${once}`
+    let seen = false
     try {
-      if (localStorage.getItem(key)) return
-      localStorage.setItem(key, '1')
+      seen = Boolean(localStorage.getItem(key))
+      if (!seen) localStorage.setItem(key, '1')
     } catch {
       // Storage can be blocked. The event is sent without a duplicate check.
     }
-    pushEvent(event, { ...params, ...(ecommerce ? { ecommerce } : {}) })
+    if (!seen) pushEvent(event, { ...params, ...(ecommerce ? { ecommerce } : {}) })
+
+    if (clearParam) {
+      const url = new URL(window.location.href)
+      if (url.searchParams.has(clearParam)) {
+        url.searchParams.delete(clearParam)
+        window.history.replaceState(null, '', url)
+      }
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   return null
