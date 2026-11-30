@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { signOut } from '@/app/actions'
+import { Tracking } from '@/components/tracking'
 import { getStore } from '@/lib/customer-api'
 import { getCustomerSession } from '@/lib/session'
 import './globals.css'
@@ -16,6 +17,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   return (
     <html lang="en">
       <body>
+        <Tracking gtmId={process.env.NEXT_PUBLIC_GTM_ID} />
         <header className="site">
           <Link href="/" className="store">
             {store.name}

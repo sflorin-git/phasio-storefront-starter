@@ -1,5 +1,6 @@
 import { notFound, redirect } from 'next/navigation'
 import { payByInvoice, payByPurchaseOrder } from '@/app/actions'
+import { TrackOnce } from '@/components/tracking'
 import { ApiError, getCustomer, getOrder, getOrderLines, getOrderPurchasability, getOrderQuote, getStore } from '@/lib/customer-api'
 import { date, money } from '@/lib/format'
 import { one, type SearchParams } from '@/lib/params'
@@ -32,8 +33,24 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   const showPurchaseOrder = canPay && ((store.isPayByPurchaseOrderEnabled && type !== 'INTERNAL') || type === 'ACCOUNT')
   const showOnline = canPay && store.paymentProvider !== 'NONE' && type !== 'INTERNAL'
 
+  // The server actions add lead=1 (quote requested) or paid=1 (invoice or purchase order accepted) to the address.
+  const flags = await searchParams
+  const ecommerce = {
+    transaction_id: String(order.id),
+    currency: order.currency,
+    value: quote?.price ?? order.price,
+    items: lines.map(line => ({
+      item_id: line.id,
+      item_name: line.name,
+      quantity: line.quantity,
+      price: quote?.requisitions[line.id]?.price
+    }))
+  }
+
   return (
     <>
+      {one(flags.lead) === '1' && <TrackOnce event="generate_lead" once={`lead_${order.id}`} ecommerce={ecommerce} />}
+      {one(flags.paid) === '1' && <TrackOnce event="purchase" once={`purchase_${order.id}`} ecommerce={ecommerce} />}
       <h1>
         {order.state === 'ORDER' ? 'Order' : 'Quote'} {order.orderNumber ?? order.quoteNumber}
       </h1>

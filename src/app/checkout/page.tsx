@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { placeOrder } from '@/app/actions'
+import { TrackOnce } from '@/components/tracking'
 import { availableSelection, basketAccess, readBasket, toCartItem, toCreateOrder } from '@/lib/basket'
 import { getPrice, getProcesses, getShippingMethods, getShippingRates, getStore, listAddresses } from '@/lib/customer-api'
 import { date, money } from '@/lib/format'
@@ -113,6 +114,15 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Sea
 
       {price && address && (
         <>
+          <TrackOnce
+            event="begin_checkout"
+            once={`checkout_${basket.cartId ?? 'none'}`}
+            ecommerce={{
+              currency: store.currency,
+              value: price.quote.price,
+              items: basket.lines.map(line => ({ item_id: line.partRevisionId, item_name: line.name, quantity: line.quantity }))
+            }}
+          />
           <h2>3. Summary</h2>
           <table>
             <tbody>

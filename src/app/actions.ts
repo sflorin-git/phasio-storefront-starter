@@ -15,6 +15,7 @@ import {
   startCustomerSession
 } from '@/lib/session'
 import { toShipping } from '@/lib/shipping'
+import { notifyTracking } from '@/lib/track-order'
 
 const text = (form: FormData, name: string) => String(form.get(name) ?? '').trim()
 
@@ -249,7 +250,7 @@ export async function placeOrder(form: FormData) {
 
   // The API calculates the price again when it creates the order. This call only
   // tells the storefront if the customer can pay now, or if a review is necessary.
-  const { purchasability } = await api.getPrice(session.token, order)
+  const { purchasability, quote } = await api.getPrice(session.token, order)
 
   const created = await api.createOrder(session.token, {
     ...order,
@@ -258,8 +259,17 @@ export async function placeOrder(form: FormData) {
     ...(purchasability.canBePurchased ? { intent: 'CHECKOUT' as const } : {})
   })
 
+  await notifyTracking({
+    event: 'order_created',
+    orderId: created.order.id,
+    value: quote.price,
+    currency: store.currency,
+    leadRequested: !purchasability.canBePurchased
+  })
+
   await clearBasket()
-  redirect(`/orders/${created.order.id}`)
+  // lead=1 makes the order page send the generate_lead event (the manufacturer must review the quote).
+  redirect(`/orders/${created.order.id}${purchasability.canBePurchased ? '' : '?lead=1'}`)
 }
 
 // ---------------------------------------------------------------- Payment
@@ -275,7 +285,8 @@ export async function payByInvoice(form: FormData) {
     if (!(error instanceof api.ApiError)) throw error
     failed = true
   }
-  redirect(`/orders/${orderId}${failed ? '?error=payment' : ''}`)
+  if (!failed) await notifyTracking({ event: 'order_paid', orderId, method: 'invoice' })
+  redirect(`/orders/${orderId}${failed ? '?error=payment' : '?paid=1'}`)
 }
 
 export async function payByPurchaseOrder(form: FormData) {
@@ -289,5 +300,6 @@ export async function payByPurchaseOrder(form: FormData) {
     if (!(error instanceof api.ApiError)) throw error
     failed = true
   }
-  redirect(`/orders/${orderId}${failed ? '?error=payment' : ''}`)
+  if (!failed) await notifyTracking({ event: 'order_paid', orderId, method: 'purchase_order' })
+  redirect(`/orders/${orderId}${failed ? '?error=payment' : '?paid=1'}`)
 }

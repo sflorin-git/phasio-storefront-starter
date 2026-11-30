@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { removeLine, resetBasket, updateLine } from '@/app/actions'
+import { TrackOnce } from '@/components/tracking'
 import { Uploader } from '@/components/uploader'
 import { availableProcesses, availableSelection, basketAccess, readBasket, toCreateOrder } from '@/lib/basket'
 import { getLeadTimes, getPrice, getProcesses, getStore } from '@/lib/customer-api'
@@ -86,6 +87,12 @@ export default async function PartsPage({ searchParams }: { searchParams: Search
         )
       })}
       {price && <>
+        <TrackOnce
+          event="quote_ready"
+          once={`quote_${basket.cartId ?? 'none'}_${price.quote.subtotal}`}
+          ecommerce={{ currency: store.currency, value: price.quote.subtotal }}
+          params={{ can_be_purchased: price.purchasability.canBePurchased }}
+        />
         <h2>Summary</h2>
         <table><tbody>
           <tr><td>Parts</td><td className="amount">{money(price.quote.subtotal, store.currency)}</td></tr>

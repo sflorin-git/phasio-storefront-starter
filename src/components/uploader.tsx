@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
+import { pushEvent } from '@/components/tracking'
 
 const POLL_INTERVAL_MS = 1000
 /** The API keeps the analysis status for 12 minutes after the upload. */
@@ -44,7 +45,10 @@ export function Uploader({ maximumMegabytes }: { maximumMegabytes: number }) {
       await wait(POLL_INTERVAL_MS)
       const poll = await fetch(`/api/parts/${analysisId}`)
       const { status, message } = (await poll.json()) as { status: 'pending' | 'ready' | 'failed'; message?: string }
-      if (status === 'ready') return
+      if (status === 'ready') {
+        pushEvent('file_upload', { file_extension: file.name.split('.').pop()?.toLowerCase() })
+        return
+      }
       if (status === 'failed') throw new Error(message ?? `The analysis of ${file.name} failed.`)
     }
     throw new Error(`The analysis of ${file.name} took too long.`)
