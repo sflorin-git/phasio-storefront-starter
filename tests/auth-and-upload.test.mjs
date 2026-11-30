@@ -55,7 +55,8 @@ const customerApi = {
 mock.module('server-only', () => ({}))
 mock.module('next/navigation', () => ({ redirect }))
 mock.module('next/server', () => ({
-  NextResponse: { json: (body, init) => Response.json(body, init) }
+  NextResponse: { json: (body, init) => Response.json(body, init) },
+  after: () => {}
 }))
 mock.module(fileURLToPath(new URL('../src/lib/auth-api.ts', import.meta.url)), () => auth)
 mock.module(fileURLToPath(new URL('../src/lib/basket.ts', import.meta.url)), () => basket)
