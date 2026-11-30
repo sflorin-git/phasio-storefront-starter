@@ -114,15 +114,18 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Sea
 
       {price && address && (
         <>
-          <TrackOnce
+          {/* price exists only when an address and a shipping option are selected. */}
+          {basket.cartId && (
+            <TrackOnce
             event="begin_checkout"
-            once={`checkout_${basket.cartId ?? 'none'}`}
-            ecommerce={{
-              currency: store.currency,
-              value: price.quote.price,
-              items: basket.lines.map(line => ({ item_id: line.partRevisionId, item_name: line.name, quantity: line.quantity }))
-            }}
-          />
+              once={`checkout_${basket.cartId}`}
+              ecommerce={{
+                currency: store.currency,
+                value: price.quote.price,
+                items: basket.lines.map(line => ({ item_id: line.partRevisionId, item_name: line.name, quantity: line.quantity }))
+              }}
+            />
+          )}
           <h2>3. Summary</h2>
           <table>
             <tbody>

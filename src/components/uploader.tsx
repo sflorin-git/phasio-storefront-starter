@@ -46,7 +46,9 @@ export function Uploader({ maximumMegabytes }: { maximumMegabytes: number }) {
       const poll = await fetch(`/api/parts/${analysisId}`)
       const { status, message } = (await poll.json()) as { status: 'pending' | 'ready' | 'failed'; message?: string }
       if (status === 'ready') {
-        pushEvent('file_upload', { file_extension: file.name.split('.').pop()?.toLowerCase() })
+        // Only the extension: a file name without a dot would otherwise send the whole name.
+        const extension = file.name.includes('.') ? file.name.split('.').pop()?.toLowerCase().slice(0, 10) : undefined
+        pushEvent('file_upload', { file_extension: extension })
         return
       }
       if (status === 'failed') throw new Error(message ?? `The analysis of ${file.name} failed.`)

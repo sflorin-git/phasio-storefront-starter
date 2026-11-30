@@ -182,7 +182,7 @@ export type Order = {
   createdAt: string
 }
 
-export type Requisition = { id: number; name: string; quantity: number; pricePaid: number | null }
+export type Requisition = { id: number; name: string; partRevisionId: string; quantity: number; pricePaid: number | null }
 
 export type CustomerProfile = { customerId: number; customerType: 'PRO_FORMA' | 'ACCOUNT' | 'INTERNAL' }
 

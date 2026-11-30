@@ -39,11 +39,13 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
     transaction_id: String(order.id),
     currency: order.currency,
     value: quote?.price ?? order.price,
+    // GA4 multiplies the item price by the quantity, so send the unit price. The item id is the part
+    // revision, the same id as in begin_checkout.
     items: lines.map(line => ({
-      item_id: line.id,
+      item_id: line.partRevisionId,
       item_name: line.name,
       quantity: line.quantity,
-      price: quote?.requisitions[line.id]?.price
+      price: quote?.requisitions[line.id]?.unitPrice
     }))
   }
 
