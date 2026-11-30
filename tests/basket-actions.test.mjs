@@ -20,6 +20,7 @@ beforeEach(() => {
   updateError = null
 })
 
+mock.module('server-only', () => ({}))
 mock.module('next/navigation', () => ({ redirect: path => { throw new Error(`redirect:${path}`) } }))
 mock.module('@/lib/auth-api', () => ({
   signIn: async () => ({ ok: true, data: { access_token: 'customer-token', expires_in: 32400 } }),

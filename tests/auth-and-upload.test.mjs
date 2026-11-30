@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, mock, test } from 'bun:test'
+import { fileURLToPath } from 'node:url'
 
 class RedirectSignal extends Error {
   constructor(destination) {
@@ -50,15 +51,17 @@ const customerApi = {
   uploadPart: mock(async () => 'analysis-id')
 }
 
+// The real package throws outside the "react-server" export condition, which Bun does not use.
+mock.module('server-only', () => ({}))
 mock.module('next/navigation', () => ({ redirect }))
 mock.module('next/server', () => ({
   NextResponse: { json: (body, init) => Response.json(body, init) }
 }))
-mock.module(new URL('../src/lib/auth-api.ts', import.meta.url).pathname, () => auth)
-mock.module(new URL('../src/lib/basket.ts', import.meta.url).pathname, () => basket)
-mock.module(new URL('../src/lib/customer-api.ts', import.meta.url).pathname, () => customerApi)
-mock.module(new URL('../src/lib/session.ts', import.meta.url).pathname, () => session)
-mock.module(new URL('../src/lib/shipping.ts', import.meta.url).pathname, () => ({ toShipping: mock((value) => value) }))
+mock.module(fileURLToPath(new URL('../src/lib/auth-api.ts', import.meta.url)), () => auth)
+mock.module(fileURLToPath(new URL('../src/lib/basket.ts', import.meta.url)), () => basket)
+mock.module(fileURLToPath(new URL('../src/lib/customer-api.ts', import.meta.url)), () => customerApi)
+mock.module(fileURLToPath(new URL('../src/lib/session.ts', import.meta.url)), () => session)
+mock.module(fileURLToPath(new URL('../src/lib/shipping.ts', import.meta.url)), () => ({ toShipping: mock((value) => value) }))
 
 const actions = await import('../src/app/actions')
 const uploadRoute = await import('../src/app/api/parts/route')
